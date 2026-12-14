@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f1115" />
+  <title>Content Shoot</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181b21;
+      --border: #2a2f3a;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 100px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(15, 17, 21, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 { font-size: 1.1rem; margin: 0; font-weight: 700; letter-spacing: 0.3px; }
+    .breadcrumbs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      background: #14171d;
+      border-bottom: 1px solid var(--border);
+    }
+    .crumb {
+      color: var(--blue);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .crumb.current { color: var(--text); cursor: default; }
+    .container { padding: 14px 16px; max-width: 600px; margin: 0 auto; }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .section-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 18px 0 8px;
+      font-weight: 700;
+    }
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .item-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .item-title {
+      font-weight: 600;
+      font-size: 0.98rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .item-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .actions { display: flex; gap: 6px; }
+    .icon-btn {
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      border-radius: 8px;
+      background: #222630;
+    }
+    .icon-btn.danger { color: #f87171; }
+    .record-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+      background: rgba(15, 17, 21, 0.95);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+    }
+    .record-btn {
+      width: 100%;
+      max-width: 600px;
+      background: var(--accent);
+      border: none;
+      color: white;
+      font-size: 1.05rem;
+      font-weight: 700;
+      padding: 16px;
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(239, 68, 68, 0.35);
+    }
+    .record-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    #statusBanner {
+      display: none;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    .auth-screen {
+      text-align: center;
+      padding: 60px 20px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🎬 Content Shoot</h1>
+  <button id="signOutBtn" style="display:none; padding: 6px 10px; font-size: 0.8rem;" onclick="signOut()">Sign Out</button>
+</header>
+
+<div id="authScreen" class="auth-screen">
+  <p style="color: var(--muted); margin-bottom: 20px;">Connect Google Drive to browse your <strong>Content</strong> folder and upload clips directly.</p>
+  <button class="btn-primary" style="padding: 14px 22px; font-size: 1rem;" onclick="handleAuthClick()">Connect Google Drive</button>
+</div>
+
+<div id="appScreen" style="display:none;">
+  <div class="breadcrumbs" id="breadcrumbs"></div>
+
+  <div class="container">
+    <div id="statusBanner"></div>
+
+    <div class="toolbar">
+      <button class="btn-primary" onclick="createFolder()">+ New Folder</button>
+      <button onclick="loadCurrentFolder()">↻ Refresh</button>
+    </div>
+
+    <div class="section-label">Folders</div>
+    <div id="folderList"></div>
+
+    <div class="section-label">Videos in this folder</div>
+    <div id="videoList"></div>
+  </div>
+
+  <div class="record-bar">
+    <input type="file" id="cameraInput" accept="video/*" capture="environment" style="display:none;" onchange="handleVideoCaptured(event)" />
+    <button class="record-btn" id="recordBtn" onclick="triggerCamera()">● RECORD TO THIS FOLDER</button>
+  </div>
+</div>
+
+<script>
+  // === PASTE YOUR GOOGLE OAUTH CLIENT ID BELOW ===
+  const CLIENT_ID = 'YOUR_CLIENT_ID_HERE.apps.googleusercontent.com';
+  const ROOT_FOLDER_NAME = 'Content';
+  const SCOPES = 'https://www.googleapis.com/auth/drive';
+
+  let tokenClient;
+  let accessToken = localStorage.getItem('gdrive_token') || null;
+  let folderStack = []; // [{ id, name }]
+
+  window.onload = () => {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID,
+      scope: SCOPES,
+      callback: async (resp) => {
+        if (resp.error) {
+          showStatus('Auth error: ' + resp.error);
+          return;
+        }
+        accessToken = resp.access_token;
+        localStorage.setItem('gdrive_token', accessToken);
+        initApp();
+      },
+    });
+
+    if (accessToken) {
+      initApp();
+    }
+  };
+
+  function handleAuthClick() {
+    tokenClient.requestAccessToken({ prompt: 'consent' });
+  }
+
+  function signOut() {
+    localStorage.removeItem('gdrive_token');
+    accessToken = null;
+    folderStack = [];
+    document.getElementById('appScreen').style.display = 'none';
+    document.getElementById('signOutBtn').style.display = 'none';
+    document.getElementById('authScreen').style.display = 'block';
+  }
+
+  function showStatus(msg, autoHideMs = 0) {
+    const el = document.getElementById('statusBanner');
+    if (!msg) {
+      el.style.display = 'none';
+      return;
+    }
+    el.textContent = msg;
+    el.style.display = 'block';
+    if (autoHideMs > 0) {
+      setTimeout(() => { el.style.display = 'none'; }, autoHideMs);
+    }
+  }
+
+  async function gdriveFetch(url, options = {}) {
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        ...(options.headers || {})
+      }
+    });
+    if (res.status === 401) {
+      // Token expired, silently re-request
+      tokenClient.requestAccessToken({ prompt: '' });
+      throw new Error('Session refreshed — tap again.');
+    }
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Drive API error (${res.status}): ${errText}`);
+    }
+    return res.status === 204 ? null : res.json();
+  }
+
+  async function initApp() {
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('appScreen').style.display = 'block';
+    document.getElementById('signOutBtn').style.display = 'inline-flex';
+    showStatus('Finding "Content" folder...');
+
+    try {
+      // Find top-level "Content" folder (or create it if missing)
+      const q = encodeURIComponent(`name='${ROOT_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+      const data = await gdriveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`);
+
+      let rootFolder;
+      if (data.files && data.files.length > 0) {
+        rootFolder = data.files[0];
+      } else {
+        rootFolder = await gdriveFetch('https://www.googleapis.com/drive/v3/files', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: ROOT_FOLDER_NAME,
+            mimeType: 'application/vnd.google-apps.folder'
+          })
+        });
+      }
+
+      folderStack = [{ id: rootFolder.id, name: rootFolder.name }];
+      showStatus('');
+      await loadCurrentFolder();
+    } catch (err) {
+      showStatus(err.message);
+    }
+  }
+
+  function renderBreadcrumbs() {
+    const container = document.getElementById('breadcrumbs');
+    container.innerHTML = '';
+    folderStack.forEach((folder, idx) => {
+      const isLast = idx === folderStack.length - 1;
+      const span = document.createElement('span');
+      span.className = 'crumb' + (isLast ? ' current' : '');
+      span.textContent = folder.name;
+      if (!isLast) {
+        span.onclick = () => {
+          folderStack = folderStack.slice(0, idx + 1);
+          loadCurrentFolder();
+        };
+      }
+      container.appendChild(span);
+
+      if (!isLast) {
+        const sep = document.createElement('span');
+        sep.style.color = 'var(--muted)';
+        sep.textContent = '/';
+        container.appendChild(sep);
+      }
+    });
+
+    const currentName = folderStack[folderStack.length - 1].name;
+    document.getElementById('recordBtn').textContent = `● RECORD TO "${currentName.toUpperCase()}"`;
+  }
+
+  async function loadCurrentFolder() {
+    renderBreadcrumbs();
+    const currentId = folderStack[folderStack.length - 1].id;
+    const folderList = document.getElementById('folderList');
+    const videoList = document.getElementById('videoList');
+    folderList.innerHTML = '<div style="color:var(--muted);font-size:0.9rem;">Loading...</div>';
+    videoList.innerHTML = '';
+
+    try {
+      const q = encodeURIComponent(`'${currentId}' in parents and trashed=false`);
+      const data = await gdriveFetch(
+        `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=folder,name&fields=files(id,name,mimeType,size,createdTime,webViewLink)`
+      );
+
+      const folders = data.files.filter(f => f.mimeType === 'application/vnd.google-apps.folder');
+      const videos = data.files.filter(f => f.mimeType.startsWith('video/'));
+
+      // Render Folders
+      folderList.innerHTML = folders.length ? '' : '<div style="color:var(--muted);font-size:0.85rem;">No subfolders here.</div>';
+      folders.forEach(folder => {
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-main" onclick="openFolder('${folder.id}', '${escapeHtml(folder.name)}')">
+            <span style="font-size:1.4rem;">📁</span>
+            <div class="item-title">${escapeHtml(folder.name)}</div>
+          </div>
+          <div class="actions">
+            <button class="icon-btn" title="Rename" onclick="renameItem('${folder.id}', '${escapeHtml(folder.name)}')">✏️</button>
+            <button class="icon-btn danger" title="Delete" onclick="deleteItem('${folder.id}', '${escapeHtml(folder.name)}', true)">🗑️</button>
+          </div>
+        `;
+        folderList.appendChild(card);
+      });
+
+      // Render Videos
+      videoList.innerHTML = videos.length ? '' : '<div style="color:var(--muted);font-size:0.85rem;">No videos in this folder yet.</div>';
+      videos.forEach(video => {
+        const sizeMb = video.size ? (Number(video.size) / (1024 * 1024)).toFixed(1) + ' MB' : '';
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-main" onclick="window.open('${video.webViewLink}', '_blank')">
+            <span style="font-size:1.4rem;">🎞️</span>
+            <div style="min-width:0;">
+              <div class="item-title">${escapeHtml(video.name)}</div>
+              <div class="item-sub">${sizeMb}</div>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="icon-btn" title="Rename" onclick="renameItem('${video.id}', '${escapeHtml(video.name)}')">✏️</button>
+            <button class="icon-btn danger" title="Delete" onclick="deleteItem('${video.id}', '${escapeHtml(video.name)}', false)">🗑️</button>
+          </div>
+        `;
+        videoList.appendChild(card);
+      });
+    } catch (err) {
+      showStatus(err.message);
+    }
+  }
+
+  function openFolder(id, name) {
+    folderStack.push({ id, name });
+    loadCurrentFolder();
+  }
+
+  async function createFolder() {
+    const name = prompt('New folder name:');
+    if (!name || !name.trim()) return;
+    const parentId = folderStack[folderStack.length - 1].id;
+
+    try {
+      showStatus('Creating folder...');
+      await gdriveFetch('https://www.googleapis.com/drive/v3/files', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim(),
+          mimeType: 'application/vnd.google-apps.folder',
+          parents: [parentId]
+        })
+      });
+      showStatus('');
+      await loadCurrentFolder();
+    } catch (err) {
+      showStatus(err.message);
+    }
+  }
+
+  async function renameItem(id, oldName) {
+    const newName = prompt('Rename to:', oldName);
+    if (!newName || !newName.trim() || newName.trim() === oldName) return;
+
+    try {
+      showStatus('Renaming...');
+      await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newName.trim() })
+      });
+      showStatus('');
+      await loadCurrentFolder();
+    } catch (err) {
+      showStatus(err.message);
+    }
+  }
+
+  async function deleteItem(id, name, isFolder) {
+    const msg = isFolder
+      ? `Move folder "${name}" and everything inside it to Google Drive Trash?`
+      : `Delete video "${name}"?`;
+    if (!confirm(msg)) return;
+
+    try {
+      showStatus('Moving to trash...');
+      await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trashed: true })
+      });
+      showStatus('Deleted.', 2000);
+      await loadCurrentFolder();
+    } catch (err) {
+      showStatus(err.message);
+    }
+  }
+
+  function triggerCamera() {
+    const input = document.getElementById('cameraInput');
+    input.value = ''; // reset so consecutive shots always trigger onchange
+    input.click();
+  }
+
+  async function handleVideoCaptured(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const currentFolder = folderStack[folderStack.length - 1];
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const ext = file.name.split('.').pop() || 'mp4';
+    const cleanFileName = `${currentFolder.name}_${timestamp}.${ext}`;
+
+    const recordBtn = document.getElementById('recordBtn');
+    recordBtn.disabled = true;
+    showStatus(`Uploading "${cleanFileName}" (${(file.size / (1024 * 1024)).toFixed(1)} MB) to ${currentFolder.name}...`);
+
+    try {
+      // Resumable upload initiation (handles large 4K video files reliably)
+      const initRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': file.type || 'video/mp4',
+          'X-Upload-Content-Length': file.size
+        },
+        body: JSON.stringify({
+          name: cleanFileName,
+          parents: [currentFolder.id]
+        })
+      });
+
+      if (!initRes.ok) throw new Error('Failed to start upload: ' + initRes.status);
+      const uploadUrl = initRes.headers.get('Location');
+
+      const uploadRes = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': file.type || 'video/mp4'
+        },
+        body: file
+      });
+
+      if (!uploadRes.ok) throw new Error('Upload interrupted: ' + uploadRes.status);
+
+      showStatus(`✅ Saved "${cleanFileName}" to ${currentFolder.name}!`, 4000);
+      await loadCurrentFolder();
+    } catch (err) {
+      showStatus('❌ ' + err.message);
+    } finally {
+      recordBtn.disabled = false;
+    }
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+</script>
+</body>
+</html>
